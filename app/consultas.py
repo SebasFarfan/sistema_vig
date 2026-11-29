@@ -125,3 +125,29 @@ def objetivos_por_unidad() -> pd.DataFrame:
         GROUP BY `unidad regional`
         ORDER BY unidad_regional
     """)
+
+
+# ------------------------------------------------------- Cantidad de vigiladores por empresa y estado
+@st.cache_data(ttl=300)
+def vigiladores_por_empresa_y_estado() -> pd.DataFrame:
+    df = consultar("""
+        SELECT e.id_empresa,
+               e.nombre_empresa AS empresa,
+               COUNT(v.dni) AS total_vigilantes,
+               SUM(CASE WHEN LOWER(TRIM(v.estado)) = 'alta'         THEN 1 ELSE 0 END) AS alta,
+               SUM(CASE WHEN LOWER(TRIM(v.estado)) = 'renovacion'   THEN 1 ELSE 0 END) AS renovacion,
+               SUM(CASE WHEN LOWER(TRIM(v.estado)) = 'baja'         THEN 1 ELSE 0 END) AS baja,
+               SUM(CASE WHEN LOWER(TRIM(v.estado)) = 'inhabilitado' THEN 1 ELSE 0 END) AS inhabilitado,
+               SUM(CASE WHEN v.dni IS NOT NULL
+                         AND COALESCE(LOWER(TRIM(v.estado)), '')
+                             NOT IN ('alta', 'renovacion', 'baja', 'inhabilitado')
+                        THEN 1 ELSE 0 END) AS otros_estados
+        FROM empresa e
+        LEFT JOIN vigilante v ON v.id_empresa = e.id_empresa
+        GROUP BY e.id_empresa, e.nombre_empresa
+        ORDER BY total_vigilantes DESC, empresa
+    """)
+    # MySQL devuelve los SUM como Decimal; se pasan a enteros para poder graficar
+    columnas = ["total_vigilantes", "alta", "renovacion", "baja", "inhabilitado", "otros_estados"]
+    df[columnas] = df[columnas].astype(int)
+    return df
