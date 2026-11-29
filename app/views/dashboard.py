@@ -12,6 +12,7 @@ from consultas import (
     tramites_por_anio,
     vencimientos_empresas,
     vigiladores_por_estado,
+    vigiladores_por_empresa_y_estado
 )
 
 st.title("📊 Dashboard")
@@ -51,6 +52,77 @@ with tab_vig:
         st.plotly_chart(
             px.bar(tramites_por_anio(), x="anio", y="cantidad", color="estado")
         )
+    
+    
+
+    
+    
+        # ---------- Gráfico de dona por empresa ----------
+    st.subheader("Distribución por estado")
+    
+    por_empresa = vigiladores_por_empresa_y_estado()
+    con_vig = por_empresa[por_empresa["total_vigilantes"] > 0]
+
+    columnas_estado = ["alta", "renovacion", "baja", "inhabilitado", "otros_estados"]
+    colores = {
+        "alta": "#2E7D6B", "renovacion": "#8CC9B5", "baja": "#9AA5B1",
+        "inhabilitado": "#B03A2E", "otros_estados": "#E0A030",
+    }
+
+    
+    if con_vig.empty:
+        st.info("No hay empresas con vigiladores cargados.")
+    else:
+        nombres = {int(i): str(n) for i, n in zip(con_vig["id_empresa"], con_vig["empresa"])}
+        opciones = ["todas"] + list(nombres.keys())
+
+        elegida = st.selectbox(
+            "Empresa",
+            opciones,
+            format_func=lambda i: "Todas las empresas" if i == "todas" else nombres[i],
+            key="empresa_dona",
+        )
+
+        if elegida == "todas":
+            conteos = {c: int(con_vig[c].sum()) for c in columnas_estado}
+            titulo = "Todas las empresas"
+        else:
+            fila = con_vig[con_vig["id_empresa"] == elegida].iloc[0]
+            conteos = {c: int(fila[c]) for c in columnas_estado}
+            titulo = nombres[elegida]
+
+        total = sum(conteos.values())
+        datos = pd.DataFrame({"estado": list(conteos.keys()), "cantidad": list(conteos.values())})
+
+        izq, der = st.columns([3, 2])
+
+        with izq:
+            fig = px.pie(
+                datos[datos["cantidad"] > 0],
+                names="estado", values="cantidad", color="estado",
+                color_discrete_map=colores,
+                category_orders={"estado": columnas_estado},
+                hole=0.55,
+            )
+            fig.update_traces(textinfo="value+percent", sort=False)
+            fig.update_layout(
+                title=dict(text=titulo, font=dict(size=16)),
+                legend_title_text="Estado",
+                height=420,
+                annotations=[dict(
+                    text=f"<b>{total}</b><br>vigiladores",
+                    x=0.5, y=0.5, showarrow=False, font=dict(size=18),
+                )],
+            )
+            st.plotly_chart(fig, key=f"dona_{elegida}")
+
+        with der:
+            st.metric("Total de vigiladores", f"{total:,}")
+            st.metric("Habilitados (Alta + Renovación)", f"{conteos['alta'] + conteos['renovacion']:,}")
+            st.dataframe(
+                datos.rename(columns={"estado": "Estado", "cantidad": "Cantidad"}),
+                hide_index=True,
+            )
 
 # ---------------------------------------------------------------- Vencimientos
 with tab_venc:
