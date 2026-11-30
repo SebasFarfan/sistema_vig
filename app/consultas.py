@@ -118,6 +118,27 @@ def cobertura_por_empresa() -> pd.DataFrame:
 
 
 @st.cache_data(ttl=300)
+def objetivos_por_empresa() -> pd.DataFrame:
+    return consultar(f"""
+        SELECT 
+            e.id_empresa,
+            e.nombre_empresa AS empresa,
+            COUNT(DISTINCT v.dni) AS total_habilitados,
+            COUNT(DISTINCT ov.dni_vigilante) AS habilitados_asignados,
+            COUNT(DISTINCT v.dni) - COUNT(DISTINCT ov.dni_vigilante) AS habilitados_sin_asignar
+        FROM empresa e
+        INNER JOIN vigilante v 
+            ON e.id_empresa = v.id_empresa
+        LEFT JOIN objetivo_vigilante ov 
+            ON v.dni = ov.dni_vigilante
+        WHERE v.estado IN ({_IN_HAB})
+        GROUP BY 
+            e.id_empresa, 
+            e.nombre_empresa;
+    """)
+
+
+@st.cache_data(ttl=300)
 def objetivos_por_unidad() -> pd.DataFrame:
     return consultar("""
         SELECT `unidad regional` AS unidad_regional, COUNT(*) AS objetivos

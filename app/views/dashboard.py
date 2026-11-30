@@ -2,6 +2,7 @@ from datetime import date
 
 import pandas as pd
 import plotly.express as px
+import plotly.graph_objects as go
 import streamlit as st
 
 from consultas import (
@@ -12,7 +13,8 @@ from consultas import (
     tramites_por_anio,
     vencimientos_empresas,
     vigiladores_por_estado,
-    vigiladores_por_empresa_y_estado
+    vigiladores_por_empresa_y_estado,
+    objetivos_por_empresa,
 )
 
 st.title("📊 Dashboard")
@@ -183,41 +185,31 @@ with tab_cob:
     ).round(2)
 
     top = st.slider("Empresas a mostrar en los gráfico", 5, 40, 15)
-    graf = (
-        cob.sort_values("vigiladores_habilitados", ascending=False)
-        .head(top)
-        .melt(
-            id_vars="empresa",
-            value_vars=["vigiladores_habilitados", "objetivos"],
-            var_name="indicador", value_name="cantidad",
-        )
-    )
-    st.plotly_chart(
-        px.bar(graf, x="empresa", y="cantidad", color="indicador", barmode="group")
-    )
+    
     
     # //=======-------------------------------------------
     st.subheader("Vigiladores asignados a objetivos por empresa")
 
-    asig = cob.copy()
-    asig["sin_asignar"] = (
-        asig["vigiladores_habilitados"] - asig["vigiladores_asignados"]
-    ).clip(lower=0)
+    asig = objetivos_por_empresa()
+     
+    
     asig = (
-        asig[asig["vigiladores_habilitados"] > 0]
-        .sort_values("vigiladores_asignados", ascending=False)
+        asig[asig['total_habilitados'] > 0]
+        .sort_values('habilitados_asignados', ascending=False)
         .head(top)
     )
 
+    
     graf_asig = asig.melt(
         id_vars="empresa",
-        value_vars=["vigiladores_asignados", "sin_asignar"],
-        # value_vars=['vigiladores_asignados'],
+        value_vars=["habilitados_asignados", "habilitados_sin_asignar"],
         var_name="situacion",
-        value_name="cantidad",
+        value_name="cantidad",   
     )
+    
+        
     graf_asig["situacion"] = graf_asig["situacion"].replace(
-        {"vigiladores_asignados": "Asignados a objetivos", "sin_asignar": "Sin asignar", "inhabilitados": "Inhabilitados"}
+        {"habilitados_asignados": "Asignados a objetivos", "habilitados_sin_asignar": "Sin asignar"}
     )
 
     fig_asig = px.bar(
@@ -235,10 +227,11 @@ with tab_cob:
         "Sin asignar = vigiladores habilitados de la empresa que no figuran "
         "asignados a ninguno de sus objetivos."
     )
+    
     # ---------------------------------------------------
 
     st.subheader("Detalle por empresa")
-    st.dataframe(cob.drop(columns="id_empresa"), hide_index=True)
+    st.dataframe(asig.drop(columns="id_empresa"), hide_index=True)
 
     st.subheader("Objetivos por unidad regional")
     st.plotly_chart(
