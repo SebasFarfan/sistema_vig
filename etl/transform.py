@@ -184,6 +184,10 @@ def limpiar_obj_vig(df):
     # eliminar los registros vacios
     df = df.dropna()
     
+    # Eliminar duplicados por la columna 'vigilante' y 'objetivo'
+    df = df.drop_duplicates(subset=['vigilante', 'objetivo'])
+    
+    
     return df
     
     
